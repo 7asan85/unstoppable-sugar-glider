@@ -1,20 +1,48 @@
 name: Godot Android Build
+
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
+
 jobs:
   android:
+    name: Export Android APK
     runs-on: ubuntu-latest
-    container:
-      image: barichello/godot-ci:4.3.0
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest" "ndk;23.2.8568313"
+
+      - name: Set up Godot 4.3 and export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.3.0
+          use-dotnet: false
+          include-templates: true
+
+      - name: Import project
+        run: godot --headless --editor --path . --quit
+
       - name: Export Android APK
         run: |
           mkdir -p build
-          godot --headless --verbose --path . --export-debug "Android" build/GlidersCanopy.apk
-      - uses: actions/upload-artifact@v4
+          godot --headless --path . --export-debug "Android" build/GlidersCanopy.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: GlidersCanopy-Android-APK
           path: build/GlidersCanopy.apk
