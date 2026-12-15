@@ -20,7 +20,11 @@ var facing := Vector3.FORWARD
 
 func _physics_process(delta: float) -> void:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	var direction := Vector3(input.x, 0.0, input.y)
+	var camera_pivot := get_node_or_null("CameraPivot") as Node3D
+	var basis := camera_pivot.global_basis if camera_pivot != null else global_basis
+	var direction := (basis.x * input.x - basis.z * input.y)
+	direction.y = 0.0
+	direction = direction.normalized() if direction.length() > 0.05 else Vector3.ZERO
 	var grounded := is_on_floor()
 	is_gliding = not grounded and Input.is_action_pressed("glide")
 
@@ -34,7 +38,7 @@ func _physics_process(delta: float) -> void:
 			velocity.y = maxf(velocity.y, -3.0)
 			if Input.is_action_pressed("move_forward"):
 				glide_momentum = minf(glide_momentum + dive_acceleration * delta, 12.0)
-				velocity.z -= dive_acceleration * delta
+				velocity += -basis.z * dive_acceleration * delta
 			if Input.is_action_pressed("move_back") and glide_momentum > 0.5:
 				velocity.y += lift_strength * delta + glide_momentum * 0.18
 				glide_momentum = maxf(0.0, glide_momentum - 5.0 * delta)
@@ -44,9 +48,9 @@ func _physics_process(delta: float) -> void:
 			glide_momentum = move_toward(glide_momentum, 0.0, 4.0 * delta)
 
 	var target_speed := glide_speed if is_gliding else run_speed
-	velocity.x = move_toward(velocity.x, direction.x * target_speed, (7.0 if not grounded else 22.0) * delta)
-	if not is_gliding or grounded:
-		velocity.z = move_toward(velocity.z, direction.z * target_speed, (7.0 if not grounded else 22.0) * delta)
+	var target_horizontal := direction * target_speed
+	velocity.x = move_toward(velocity.x, target_horizontal.x, (7.0 if not grounded else 22.0) * delta)
+	velocity.z = move_toward(velocity.z, target_horizontal.z, (7.0 if not grounded else 22.0) * delta)
 
 	if dash_time > 0.0:
 		dash_time = maxf(0.0, dash_time - delta)
@@ -54,13 +58,12 @@ func _physics_process(delta: float) -> void:
 		var dash_dir := direction
 		if dash_dir.length() < 0.1:
 			dash_dir = facing
-		dash_dir.y = 0.12
-		velocity = dash_dir.normalized() * dash_speed
+		velocity = dash_dir.normalized() * dash_speed + Vector3.UP * 1.2
 		dash_time = dash_duration
 		dash_charges -= 1
 
 	if direction.length() > 0.1:
-		facing = Vector3(direction.x, 0.0, direction.z).normalized()
+		facing = direction
 		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 8.0 * delta)
 
 	move_and_slide()
