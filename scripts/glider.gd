@@ -1,50 +1,66 @@
 extends CharacterBody3D
+
 @export var run_speed := 8.0
 @export var jump_velocity := 8.5
 @export var gravity := 22.0
 @export var glide_gravity := 4.0
 @export var glide_speed := 10.0
 @export var dive_acceleration := 13.0
+@export var lift_strength := 10.0
 @export var dash_speed := 18.0
+@export var dash_duration := 0.18
+
 var health := 3
 var dash_charges := 0
 var dash_time := 0.0
 var is_gliding := false
+var in_thermal := false
+var glide_momentum := 0.0
+var facing := Vector3.FORWARD
 
 func _physics_process(delta: float) -> void:
-	var input := Input.get_vector("move_left","move_right","move_forward","move_back")
-	var direction := Vector3(input.x,0,input.y)
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var direction := Vector3(input.x, 0.0, input.y)
 	var grounded := is_on_floor()
 	is_gliding = not grounded and Input.is_action_pressed("glide")
+
 	if grounded:
+		glide_momentum = 0.0
 		if Input.is_action_just_pressed("jump"):
 			velocity.y = jump_velocity
 	else:
 		velocity.y -= (glide_gravity if is_gliding else gravity) * delta
 		if is_gliding:
-			velocity.y = max(velocity.y,-3.2)
+			velocity.y = maxf(velocity.y, -3.0)
 			if Input.is_action_pressed("move_forward"):
+				glide_momentum = minf(glide_momentum + dive_acceleration * delta, 12.0)
 				velocity.z -= dive_acceleration * delta
-			if Input.is_action_pressed("move_back") and velocity.z < -2:
-				velocity.y += 10 * delta
-	var speed := glide_speed if is_gliding else run_speed
-	velocity.x = move_toward(velocity.x,direction.x * speed,(7.0 if not grounded else 22.0) * delta)
+			if Input.is_action_pressed("move_back") and glide_momentum > 0.5:
+				velocity.y += lift_strength * delta + glide_momentum * 0.18
+				glide_momentum = maxf(0.0, glide_momentum - 5.0 * delta)
+			if in_thermal:
+				velocity.y += lift_strength * 1.6 * delta
+		else:
+			glide_momentum = move_toward(glide_momentum, 0.0, 4.0 * delta)
+
+	var target_speed := glide_speed if is_gliding else run_speed
+	velocity.x = move_toward(velocity.x, direction.x * target_speed, (7.0 if not grounded else 22.0) * delta)
 	if not is_gliding or grounded:
-		velocity.z = move_toward(velocity.z,direction.z * speed,(7.0 if not grounded else 22.0) * delta)
-	if dash_time > 0:
-		dash_time -= delta
+		velocity.z = move_toward(velocity.z, direction.z * target_speed, (7.0 if not grounded else 22.0) * delta)
+
+	if dash_time > 0.0:
+		dash_time = maxf(0.0, dash_time - delta)
 	elif Input.is_action_just_pressed("dash") and dash_charges > 0:
 		var dash_dir := direction
 		if dash_dir.length() < 0.1:
-			dash_dir = -global_transform.basis.z
-		dash_dir.y = 0.15
+			dash_dir = facing
+		dash_dir.y = 0.12
 		velocity = dash_dir.normalized() * dash_speed
-		dash_time = 0.18
+		dash_time = dash_duration
 		dash_charges -= 1
+
 	if direction.length() > 0.1:
-		rotation.y = lerp_angle(rotation.y,atan2(-direction.x,-direction.z),8 * delta)
+		facing = Vector3(direction.x, 0.0, direction.z).normalized()
+		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 8.0 * delta)
+
 	move_and_slide()
-	if global_position.y < -12:
-		global_position = Vector3(0,2,2)
-		velocity = Vector3.ZERO
-		health = max(0,health - 1)
