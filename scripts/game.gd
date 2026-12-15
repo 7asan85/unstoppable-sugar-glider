@@ -1,11 +1,38 @@
 extends Node3D
+
 const PLAYER_SCRIPT = preload("res://scripts/glider.gd")
+const LEVELS = preload("res://scripts/level_data.gd").all()
 var player: CharacterBody3D
-var nectar_label: Label
 var hud: Label
+var nectar_label: Label
+var message_label: Label
 var nectar := 0
+var stage_index := 0
+var checkpoint := Vector3(0, 2, 2)
+var level_root: Node3D
+var boss_health := 3
+var wind_phase := 0.0
 
 func _ready() -> void:
+	_setup_environment()
+	_player()
+	_ui()
+	_load_level(0)
+
+func _process(delta: float) -> void:
+	wind_phase += delta
+	if not is_instance_valid(player):
+		return
+	var level: Dictionary = LEVELS[stage_index]
+	var wind_strength: float = float(level.wind)
+	if player.is_gliding:
+		player.velocity.x += sin(wind_phase * 1.7) * wind_strength * delta
+	hud.text = "STAGE %02d / 10  |  %s\nHEALTH: %d   WIND: %s" % [stage_index + 1, level.name, player.health, _wind_label(wind_strength)]
+	nectar_label.text = "✦ Nectar / Dash: %d" % [player.dash_charges]
+	if player.health <= 0:
+		_respawn(true)
+
+func _setup_environment() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_SKY
@@ -17,149 +44,320 @@ func _ready() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -32, 0)
 	add_child(sun)
-	_box(Vector3(0,-0.5,0), Vector3(16,1,12), Color(0.2,0.42,0.22))
-	for i in range(7):
-		var p := Vector3(-8.0 + i * 2.7, 2.0 + (i % 2), -8.0 - (i % 3) * 3.5)
-		_box(p, Vector3(3.2,0.55,2.6), Color(0.24,0.52,0.27))
-		_tree(p + Vector3(1.1,0,-1))
-	for i in range(8):
-		_pickup(Vector3(-6.0 + i * 1.8, 3.0 + sin(i) * 0.8, -5.0 - i * 1.4))
-	_hazard(Vector3(4,0.5,-9))
-	_player()
-	_ui()
 
-func _process(_delta: float) -> void:
-	if is_instance_valid(player) and is_instance_valid(hud):
-		hud.text = "Health: %d | %s" % [player.health, "GLIDING" if player.is_gliding else "FLIGHT READY"]
+func _load_level(index: int) -> void:
+	stage_index = clampi(index, 0, LEVELS.size() - 1)
+	if is_instance_valid(level_root):
+		level_root.queue_free()
+	level_root = Node3D.new()
+	level_root.name = "Stage_%02d" % (stage_index + 1)
+	add_child(level_root)
+	var data: Dictionary = LEVELS[stage_index]
+	var tint: Color = data.theme
+	var count: int = data.platforms
+	var length: float = data.length
+	checkpoint = Vector3(0, 2, 2)
+	boss_health = 3
+	player.global_position = checkpoint
+	player.velocity = Vector3.ZERO
+	player.health = 3
+	player.dash_charges = 0
+	_box(level_root, Vector3(0, -0.8, 2), Vector3(18, 1.2, 14), tint.darkened(0.25))
+	for i in range(count):
+		var progress := float(i) / maxf(1.0, float(count - 1))
+		var z := -4.0 - progress * (length - 8.0)
+		var x := sin(float(i) * 1.63 + float(stage_index)) * (2.0 + float(stage_index) * 0.12)
+		var y := 1.4 + float((i * 7 + stage_index) % 4) * 0.72
+		var platform_pos := Vector3(x, y - 0.45, z)
+		_box(level_root, platform_pos, Vector3(3.8, 0.65, 3.0), tint.lerp(Color(0.32,0.55,0.27), 0.45))
+		if i % 2 == 0:
+			_tree(level_root, platform_pos + Vector3(1.4, 0, -0.4), tint)
+		if i > 1 and (i + stage_index) % 3 == 0:
+			_hazard(level_root, platform_pos + Vector3(-0.25, 0.45, 0.15), data.kind)
+		if i > 0 and i % 4 == 0:
+			_add_checkpoint(level_root, Vector3(x, y + 0.5, z), i)
+	for i in range(data.thermals):
+		var t := float(i + 1) / float(data.thermals + 1)
+		_thermal(level_root, Vector3(sin(t * 9.0 + stage_index) * 2.0, 2.3, -4.0 - t * (length - 8.0)))
+	for i in range(data.nectar):
+		var t := float(i + 1) / float(data.nectar + 1)
+		var x := sin(t * 17.0 + stage_index) * 2.6
+		var y := 3.0 + sin(t * 24.0) * 0.8
+		_pickup(level_root, Vector3(x, y, -3.0 - t * (length - 6.0)))
+	if stage_index == 9:
+		_create_boss(Vector3(0, 5, -length + 5))
+	else:
+		_create_exit(Vector3(0, 3, -length + 2))
+	message_label.text = "%s  —  %s" % [data.name, data.subtitle]
+	message_label.visible = true
+	get_tree().create_timer(3.0).timeout.connect(func(): message_label.visible = false)
 
-func _box(pos: Vector3, size: Vector3, tint: Color) -> void:
-	var b := StaticBody3D.new()
-	b.position = pos
-	var m := MeshInstance3D.new()
+func _box(parent: Node3D, pos: Vector3, size: Vector3, tint: Color) -> void:
+	var body := StaticBody3D.new()
+	body.position = pos
+	var mesh_instance := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = size
-	m.mesh = mesh
+	mesh_instance.mesh = mesh
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
-	m.material_override = mat
-	b.add_child(m)
-	var c := CollisionShape3D.new()
-	var s := BoxShape3D.new()
-	s.size = size
-	c.shape = s
-	b.add_child(c)
-	add_child(b)
+	mesh_instance.material_override = mat
+	body.add_child(mesh_instance)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	body.add_child(collision)
+	parent.add_child(body)
 
-func _tree(pos: Vector3) -> void:
+func _tree(parent: Node3D, pos: Vector3, tint: Color) -> void:
 	var trunk := StaticBody3D.new()
-	trunk.position = pos + Vector3(0,2.5,0)
-	var trunk_mesh := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.22
-	cm.bottom_radius = 0.38
-	cm.height = 5
-	trunk_mesh.mesh = cm
+	trunk.position = pos + Vector3(0, 2.1, 0)
+	var mesh_instance := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.2
+	mesh.bottom_radius = 0.34
+	mesh.height = 4.2
+	mesh_instance.mesh = mesh
 	var bark := StandardMaterial3D.new()
-	bark.albedo_color = Color(0.3,0.18,0.1)
-	trunk_mesh.material_override = bark
-	trunk.add_child(trunk_mesh)
-	var trunk_collision := CollisionShape3D.new()
-	var trunk_shape := CylinderShape3D.new()
-	trunk_shape.radius = 0.32
-	trunk_shape.height = 5
-	trunk_collision.shape = trunk_shape
-	trunk.add_child(trunk_collision)
-	add_child(trunk)
+	bark.albedo_color = Color(0.30, 0.18, 0.10)
+	mesh_instance.material_override = bark
+	trunk.add_child(mesh_instance)
+	var collision := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = 0.3
+	shape.height = 4.2
+	collision.shape = shape
+	trunk.add_child(collision)
+	parent.add_child(trunk)
 	var crown := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 1.25
-	sm.height = 2.2
-	crown.mesh = sm
-	crown.position = pos + Vector3(0,5.1,0)
+	var sphere := SphereMesh.new()
+	sphere.radius = 1.25
+	sphere.height = 2.2
+	crown.mesh = sphere
+	crown.position = pos + Vector3(0, 4.7, 0)
 	var leaves := StandardMaterial3D.new()
-	leaves.albedo_color = Color(0.1,0.38,0.18)
+	leaves.albedo_color = tint.lightened(0.18)
 	crown.material_override = leaves
-	add_child(crown)
+	parent.add_child(crown)
 
-func _pickup(pos: Vector3) -> void:
-	var a := Area3D.new()
-	a.position = pos
-	var m := MeshInstance3D.new()
+func _pickup(parent: Node3D, pos: Vector3) -> void:
+	var area := Area3D.new()
+	area.position = pos
+	var mesh_instance := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
 	sphere.radius = 0.22
-	m.mesh = sphere
+	mesh_instance.mesh = sphere
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.25,1,0.75)
+	mat.albedo_color = Color(0.25, 1.0, 0.75)
 	mat.emission_enabled = true
-	mat.emission = Color(0.1,0.9,0.55)
-	m.material_override = mat
-	a.add_child(m)
-	var c := CollisionShape3D.new()
+	mat.emission = Color(0.1, 0.9, 0.55)
+	mesh_instance.material_override = mat
+	area.add_child(mesh_instance)
+	var collision := CollisionShape3D.new()
 	var shape := SphereShape3D.new()
 	shape.radius = 0.7
-	c.shape = shape
-	a.add_child(c)
-	a.body_entered.connect(_collect.bind(a))
-	add_child(a)
+	collision.shape = shape
+	area.add_child(collision)
+	area.body_entered.connect(_collect.bind(area))
+	parent.add_child(area)
 
 func _collect(body: Node3D, item: Area3D) -> void:
 	if body == player:
-		nectar += 1
 		player.dash_charges += 1
-		nectar_label.text = "Nectar / Dash charges: %d" % nectar
+		nectar += 1
 		item.queue_free()
 
-func _hazard(pos: Vector3) -> void:
-	var a := Area3D.new()
-	a.position = pos
-	var m := MeshInstance3D.new()
+func _hazard(parent: Node3D, pos: Vector3, kind: String) -> void:
+	var area := Area3D.new()
+	area.position = pos
+	var mesh_instance := MeshInstance3D.new()
 	var cone := CylinderMesh.new()
-	cone.top_radius = 0
-	cone.bottom_radius = 0.75
-	cone.height = 1.2
-	m.mesh = cone
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.8
+	cone.height = 1.35
+	mesh_instance.mesh = cone
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.8,0.1,0.12)
-	m.material_override = mat
-	a.add_child(m)
-	var c := CollisionShape3D.new()
-	var s := CylinderShape3D.new()
-	s.radius = 0.8
-	s.height = 1.4
-	c.shape = s
-	a.add_child(c)
-	a.body_entered.connect(_hit)
-	add_child(a)
+	mat.albedo_color = Color(0.95, 0.12, 0.16) if kind in ["flytrap", "toxic", "boss"] else Color(0.65, 0.2, 0.12)
+	mat.emission_enabled = kind == "spore"
+	if mat.emission_enabled:
+		mat.emission = Color(0.2, 0.8, 0.9)
+	mesh_instance.material_override = mat
+	area.add_child(mesh_instance)
+	var collision := CollisionShape3D.new()
+	var shape := SphereShape3D.new()
+	shape.radius = 0.9
+	collision.shape = shape
+	area.add_child(collision)
+	area.body_entered.connect(_hit)
+	parent.add_child(area)
 
 func _hit(body: Node3D) -> void:
 	if body == player:
-		player.health = max(0, player.health - 1)
-		player.global_position = Vector3(0,2,2)
-		player.velocity = Vector3.ZERO
+		player.health -= 1
+		_respawn(false)
+
+func _thermal(parent: Node3D, pos: Vector3) -> void:
+	var area := Area3D.new()
+	area.position = pos
+	var mesh_instance := MeshInstance3D.new()
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 1.0
+	cylinder.bottom_radius = 1.6
+	cylinder.height = 6.0
+	mesh_instance.mesh = cylinder
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.25, 0.8, 1.0, 0.16)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.emission_enabled = true
+	mat.emission = Color(0.08, 0.32, 0.6)
+	mesh_instance.material_override = mat
+	area.add_child(mesh_instance)
+	var collision := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = 1.5
+	shape.height = 6.0
+	collision.shape = shape
+	area.add_child(collision)
+	area.body_entered.connect(_thermal_enter)
+	area.body_exited.connect(_thermal_exit)
+	parent.add_child(area)
+
+func _thermal_enter(body: Node3D) -> void:
+	if body == player:
+		player.in_thermal = true
+
+func _thermal_exit(body: Node3D) -> void:
+	if body == player:
+		player.in_thermal = false
+
+func _add_checkpoint(parent: Node3D, pos: Vector3, number: int) -> void:
+	var area := Area3D.new()
+	area.position = pos
+	var mesh_instance := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.35
+	ring.outer_radius = 0.48
+	mesh_instance.mesh = ring
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.75, 0.22)
+	mat.emission_enabled = true
+	mat.emission = Color(0.7, 0.35, 0.05)
+	mesh_instance.material_override = mat
+	area.add_child(mesh_instance)
+	var collision := CollisionShape3D.new()
+	var shape := SphereShape3D.new()
+	shape.radius = 1.0
+	collision.shape = shape
+	area.add_child(collision)
+	area.body_entered.connect(func(body: Node3D):
+		if body == player:
+			checkpoint = pos + Vector3(0, 1.5, 0)
+			message_label.text = "CHECKPOINT %d SAVED" % number
+			message_label.visible = true
+	)
+	parent.add_child(area)
+
+func _create_exit(pos: Vector3) -> void:
+	var area := Area3D.new()
+	area.position = pos
+	var mesh_instance := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.9
+	ring.outer_radius = 1.15
+	mesh_instance.mesh = ring
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.3, 1.0, 0.65)
+	mat.emission_enabled = true
+	mat.emission = Color(0.1, 0.8, 0.4)
+	mesh_instance.material_override = mat
+	area.add_child(mesh_instance)
+	var collision := CollisionShape3D.new()
+	var shape := SphereShape3D.new()
+	shape.radius = 1.6
+	collision.shape = shape
+	area.add_child(collision)
+	area.body_entered.connect(func(body: Node3D):
+		if body == player:
+			if stage_index < 9:
+				_load_level(stage_index + 1)
+			else:
+				_load_level(0)
+	)
+	level_root.add_child(area)
+
+func _create_boss(pos: Vector3) -> void:
+	var boss := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 4.0
+	sphere.height = 8.0
+	boss.mesh = sphere
+	boss.position = pos
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.22, 0.08, 0.12)
+	mat.emission_enabled = true
+	mat.emission = Color(0.18, 0.025, 0.04)
+	boss.material_override = mat
+	level_root.add_child(boss)
+	for i in range(3):
+		var weakpoint := Area3D.new()
+		var angle := TAU * float(i) / 3.0
+		weakpoint.position = pos + Vector3(cos(angle) * 3.2, sin(angle) * 1.8, -0.8)
+		var target_mesh := MeshInstance3D.new()
+		var target := SphereMesh.new()
+		target.radius = 0.55
+		target_mesh.mesh = target
+		var glow := StandardMaterial3D.new()
+		glow.albedo_color = Color(1.0, 0.35, 0.12)
+		glow.emission_enabled = true
+		glow.emission = Color(1.0, 0.12, 0.025)
+		target_mesh.material_override = glow
+		weakpoint.add_child(target_mesh)
+		var collision := CollisionShape3D.new()
+		var shape := SphereShape3D.new()
+		shape.radius = 1.0
+		collision.shape = shape
+		weakpoint.add_child(collision)
+		weakpoint.body_entered.connect(_boss_hit.bind(weakpoint))
+		level_root.add_child(weakpoint)
+
+func _boss_hit(body: Node3D, target: Area3D) -> void:
+	if body == player and player.dash_time > 0.0:
+		boss_health -= 1
+		target.queue_free()
+		message_label.text = "MOTHER TREE CORE HIT! %d LEFT" % boss_health
+		message_label.visible = true
+		if boss_health <= 0:
+			_create_victory_exit()
+
+func _create_victory_exit() -> void:
+	message_label.text = "THE MOTHER TREE IS DEFEATED — FLY TO THE SKY!"
+	message_label.visible = true
+	_create_exit(Vector3(0, 8, -float(LEVELS[9].length) + 1))
 
 func _player() -> void:
 	player = CharacterBody3D.new()
 	player.set_script(PLAYER_SCRIPT)
-	player.position = Vector3(0,2,2)
-	var m := MeshInstance3D.new()
+	player.position = Vector3(0, 2, 2)
+	var mesh_instance := MeshInstance3D.new()
 	var capsule := CapsuleMesh.new()
 	capsule.radius = 0.42
 	capsule.height = 1.1
-	m.mesh = capsule
+	mesh_instance.mesh = capsule
 	var fur := StandardMaterial3D.new()
-	fur.albedo_color = Color(0.72,0.48,0.28)
-	m.material_override = fur
-	player.add_child(m)
-	var c := CollisionShape3D.new()
+	fur.albedo_color = Color(0.72, 0.48, 0.28)
+	mesh_instance.material_override = fur
+	player.add_child(mesh_instance)
+	var collision := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.42
 	shape.height = 1.1
-	c.shape = shape
-	player.add_child(c)
+	collision.shape = shape
+	player.add_child(collision)
 	add_child(player)
 	var camera := Camera3D.new()
-	camera.position = Vector3(0,5,10)
-	camera.rotation_degrees = Vector3(-18,0,0)
+	camera.position = Vector3(0, 5, 10)
+	camera.rotation_degrees = Vector3(-18, 0, 0)
 	camera.current = true
 	player.add_child(camera)
 
@@ -167,35 +365,36 @@ func _ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud = Label.new()
-	hud.position = Vector2(24,20)
-	hud.add_theme_font_size_override("font_size",22)
-	hud.text = "Health: 3"
+	hud.position = Vector2(24, 18)
+	hud.add_theme_font_size_override("font_size", 20)
 	layer.add_child(hud)
 	nectar_label = Label.new()
-	nectar_label.position = Vector2(24,54)
-	nectar_label.add_theme_font_size_override("font_size",20)
-	nectar_label.text = "Nectar / Dash charges: 0"
+	nectar_label.position = Vector2(24, 72)
+	nectar_label.add_theme_font_size_override("font_size", 19)
 	layer.add_child(nectar_label)
-	_add_touch_button(layer, "◀", "move_left", Vector2(24,-104), false)
-	_add_touch_button(layer, "▶", "move_right", Vector2(124,-104), false)
-	_add_touch_button(layer, "▲", "move_forward", Vector2(74,-204), false)
-	_add_touch_button(layer, "▼", "move_back", Vector2(74,-104), false)
-	_add_touch_button(layer, "JUMP", "jump", Vector2(-220,-104), true)
-	_add_touch_button(layer, "GLIDE", "glide", Vector2(-120,-104), true)
-	_add_touch_button(layer, "DASH", "dash", Vector2(-170,-204), true)
+	message_label = Label.new()
+	message_label.position = Vector2(0, 120)
+	message_label.anchor_left = 0.2
+	message_label.anchor_right = 0.8
+	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message_label.add_theme_font_size_override("font_size", 22)
+	layer.add_child(message_label)
+	_add_touch_button(layer, "◀", "move_left", Vector2(24, -104), false)
+	_add_touch_button(layer, "▶", "move_right", Vector2(124, -104), false)
+	_add_touch_button(layer, "▲", "move_forward", Vector2(74, -204), false)
+	_add_touch_button(layer, "▼", "move_back", Vector2(74, -104), false)
+	_add_touch_button(layer, "JUMP", "jump", Vector2(-220, -104), true)
+	_add_touch_button(layer, "GLIDE", "glide", Vector2(-120, -104), true)
+	_add_touch_button(layer, "DASH", "dash", Vector2(-170, -204), true)
 
 func _add_touch_button(layer: CanvasLayer, caption: String, action: String, offset: Vector2, right_side: bool) -> void:
 	var button := Button.new()
 	button.text = caption
-	button.custom_minimum_size = Vector2(88,76)
+	button.custom_minimum_size = Vector2(88, 76)
 	button.add_theme_font_size_override("font_size", 18)
-	button.modulate = Color(1,1,1,0.82)
-	if right_side:
-		button.anchor_left = 1.0
-		button.anchor_right = 1.0
-	else:
-		button.anchor_left = 0.0
-		button.anchor_right = 0.0
+	button.modulate = Color(1, 1, 1, 0.82)
+	button.anchor_left = 1.0 if right_side else 0.0
+	button.anchor_right = 1.0 if right_side else 0.0
 	button.anchor_top = 1.0
 	button.anchor_bottom = 1.0
 	button.offset_left = offset.x
@@ -211,3 +410,24 @@ func _press_action(action: String) -> void:
 
 func _release_action(action: String) -> void:
 	Input.action_release(action)
+
+func _respawn(from_fall: bool) -> void:
+	if from_fall and player.global_position.y > -12.0:
+		return
+	player.global_position = checkpoint
+	player.velocity = Vector3.ZERO
+	if player.health <= 0:
+		player.health = 3
+		message_label.text = "CAUGHT! RETURNING TO CHECKPOINT"
+	else:
+		message_label.text = "CHECKPOINT RESTORED"
+	message_label.visible = true
+
+func _wind_label(value: float) -> String:
+	if value < 0.2:
+		return "CALM"
+	if value < 0.7:
+		return "BREEZE"
+	if value < 1.1:
+		return "STRONG"
+	return "GALE"
