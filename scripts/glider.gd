@@ -22,7 +22,9 @@ func _physics_process(delta: float) -> void:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var camera_pivot := get_node_or_null("../CameraPivot") as Node3D
 	var basis := camera_pivot.global_basis if camera_pivot != null else global_basis
-	var direction := (basis.x * input.x - basis.z * input.y)
+	# Input.get_vector returns negative Y for forward; basis.z points backward.
+	# Adding input.y therefore maps an upward joystick drag to camera-forward.
+	var direction := (basis.x * input.x + basis.z * input.y)
 	direction.y = 0.0
 	direction = direction.normalized() if direction.length() > 0.05 else Vector3.ZERO
 	var grounded := is_on_floor()
