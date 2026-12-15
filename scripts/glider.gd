@@ -17,6 +17,10 @@ var is_gliding := false
 var in_thermal := false
 var glide_momentum := 0.0
 var facing := Vector3.FORWARD
+var jump_requested := false
+
+func request_jump() -> void:
+	jump_requested = true
 
 func _physics_process(delta: float) -> void:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -32,8 +36,9 @@ func _physics_process(delta: float) -> void:
 
 	if grounded:
 		glide_momentum = 0.0
-		if Input.is_action_just_pressed("jump"):
+		if jump_requested or Input.is_action_just_pressed("jump"):
 			velocity.y = jump_velocity
+			jump_requested = false
 	else:
 		velocity.y -= (glide_gravity if is_gliding else gravity) * delta
 		if is_gliding:
