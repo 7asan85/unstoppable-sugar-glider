@@ -23,6 +23,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	wind_phase += delta
+	if is_instance_valid(player) and is_instance_valid(camera_pivot):
+		camera_pivot.global_position = player.global_position + Vector3(0, 1.0, 0)
 	if not is_instance_valid(player):
 		return
 	var level: Dictionary = levels[stage_index]
@@ -57,7 +59,7 @@ func _load_level(index: int) -> void:
 	level_root = Node3D.new()
 	level_root.name = "Stage_%02d" % (stage_index + 1)
 	add_child(level_root)
-	var data: Dictionary = LEVELS[stage_index]
+	var data: Dictionary = levels[stage_index]
 	var tint: Color = data.theme
 	var count: int = data.platforms
 	var length: float = data.length
@@ -362,8 +364,7 @@ func _player() -> void:
 	add_child(player)
 	camera_pivot = Node3D.new()
 	camera_pivot.name = "CameraPivot"
-	camera_pivot.position = Vector3(0, 1.0, 0)
-	player.add_child(camera_pivot)
+	add_child(camera_pivot)
 	var camera := Camera3D.new()
 	camera.position = Vector3(0, 4.0, 9.0)
 	camera.rotation_degrees = Vector3(-16, 0, 0)
