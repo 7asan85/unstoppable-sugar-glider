@@ -1,25 +1,49 @@
 # Glider's Canopy — رحلة الشوجر جلايدر: أجنحة الغابة
 
-A Godot 4 3D movement prototype for Android and desktop.
+A Godot 4.3 3D aerial platform-adventure prototype for Android and desktop.
+
+## Ten-stage campaign
+
+1. **Dawn Canopy** — learn jumping and gliding; avoid sticky dew.
+2. **Giant Pitcher Swamp** — use thermal updrafts above digestive pitcher plants.
+3. **Strangling Vine Maze** — navigate a faster thorn-vine route.
+4. **Crushing Trap Valley** — time movement around snapping flytrap hazards and crosswinds.
+5. **Luminous Spore Jungle** — glowing hazards mark the dark route.
+6. **Pollen Storm** — stronger shifting wind tests dive control.
+7. **Rising Roots Peak** — climb a higher, denser platform route.
+8. **Toxic Bloom Greenhouse** — denser hazards demand careful dash-charge use.
+9. **Dark Heart of the Forest** — a longer gauntlet combining the earlier challenges.
+10. **Throne of the Mother Tree** — dash through three glowing weak points, then reach the escape ring.
 
 ## Controls
 
-**Android touch controls:** on-screen directional buttons, Jump, Glide and Dash.
+**Android:** on-screen directional buttons, Jump, Glide and Dash.
 
 **Keyboard:** WASD to move, Space to jump, hold F to glide, Shift to dash.
 
-## Included
-- Procedurally created 3D forest platforms, trees and trunk collision
-- Basic character movement, jump, glide, dive and pull-up
-- Glowing nectar pickups that recharge air dashes
-- Hazard damage, respawn and live health/nectar HUD
-- On-screen touch controls for mobile
+- Hold **Glide** while airborne to reduce falling speed.
+- Dive with **W / forward** to build momentum.
+- Pull up with **S / back** after diving to trade momentum for lift.
+- Ride the blue thermal columns for extra upward force.
+- Collect glowing nectar to recharge air dashes.
+- Touch golden checkpoint rings to save your respawn point.
+
+## Project contents
+
+- Procedurally generated ten-stage 3D campaign and themed obstacle layouts
+- Jumping, gliding, dive momentum, pull-up lift and thermal updrafts
+- Nectar pickups and dash charges
+- Checkpoints, health and respawn feedback
+- Final Mother Tree encounter with three dash-activated weak points
+- Android touch controls and HUD
 - Android export preset and GitHub Actions APK workflow
 
-This is still an early prototype, not the complete ten-stage game. Remaining milestones include a proper animated sugar-glider model, thermal updrafts, wall-climbing and wall-jumps, checkpoints, level progression, enemy plants, boss fight, sound and polish.
+## Run locally
 
-## Run
 Open the project in Godot 4.3 and run `Main.tscn`.
 
 ## Android APK
-The GitHub Actions workflow runs on pushes to `main` and can also be started manually from the Actions tab. When a run succeeds, download `GlidersCanopy-Android-APK` from its Artifacts section.
+
+Every push to `main` triggers **Godot Android Build**. You can also start it manually from the Actions tab. When a run succeeds, download `GlidersCanopy-Android-APK` from its Artifacts section.
+
+This is an expanded playable prototype. Visual assets, animation, audio, level-specific bespoke geometry, balancing and physical-device testing remain polish tasks; the generated stages are not yet a finished commercial game.
