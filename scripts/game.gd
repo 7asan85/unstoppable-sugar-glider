@@ -30,8 +30,11 @@ func _process(delta: float) -> void:
 		player.velocity.x += sin(wind_phase * 1.7) * wind_strength * delta
 	hud.text = "STAGE %02d / 10  |  %s\nHEALTH: %d   WIND: %s" % [stage_index + 1, level.name, player.health, _wind_label(wind_strength)]
 	nectar_label.text = "✦ Nectar / Dash: %d" % [player.dash_charges]
-	if player.health <= 0:
-		_respawn(true)
+	if player.global_position.y < -12.0:
+		player.health -= 1
+		_respawn(false)
+	elif player.health <= 0:
+		_respawn(false)
 
 func _setup_environment() -> void:
 	var env := WorldEnvironment.new()
