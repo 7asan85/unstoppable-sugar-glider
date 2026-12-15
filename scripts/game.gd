@@ -1,7 +1,7 @@
 extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/glider.gd")
-const LEVELS = preload("res://scripts/level_data.gd").all()
+var levels: Array[Dictionary]
 var player: CharacterBody3D
 var hud: Label
 var nectar_label: Label
@@ -14,6 +14,7 @@ var boss_health := 3
 var wind_phase := 0.0
 
 func _ready() -> void:
+	levels = CanopyLevels.all()
 	_setup_environment()
 	_player()
 	_ui()
@@ -23,7 +24,7 @@ func _process(delta: float) -> void:
 	wind_phase += delta
 	if not is_instance_valid(player):
 		return
-	var level: Dictionary = LEVELS[stage_index]
+	var level: Dictionary = levels[stage_index]
 	var wind_strength: float = float(level.wind)
 	if player.is_gliding:
 		player.velocity.x += sin(wind_phase * 1.7) * wind_strength * delta
@@ -46,7 +47,7 @@ func _setup_environment() -> void:
 	add_child(sun)
 
 func _load_level(index: int) -> void:
-	stage_index = clampi(index, 0, LEVELS.size() - 1)
+	stage_index = clampi(index, 0, levels.size() - 1)
 	if is_instance_valid(level_root):
 		level_root.queue_free()
 	level_root = Node3D.new()
@@ -333,7 +334,7 @@ func _boss_hit(body: Node3D, target: Area3D) -> void:
 func _create_victory_exit() -> void:
 	message_label.text = "THE MOTHER TREE IS DEFEATED — FLY TO THE SKY!"
 	message_label.visible = true
-	_create_exit(Vector3(0, 8, -float(LEVELS[9].length) + 1))
+	_create_exit(Vector3(0, 8, -float(levels[9].length) + 1))
 
 func _player() -> void:
 	player = CharacterBody3D.new()
