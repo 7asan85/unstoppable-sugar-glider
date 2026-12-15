@@ -10,6 +10,7 @@ var nectar := 0
 var stage_index := 0
 var checkpoint := Vector3(0, 2, 2)
 var level_root: Node3D
+var camera_pivot: Node3D
 var boss_health := 3
 var wind_phase := 0.0
 
@@ -359,11 +360,15 @@ func _player() -> void:
 	collision.shape = shape
 	player.add_child(collision)
 	add_child(player)
+	camera_pivot = Node3D.new()
+	camera_pivot.name = "CameraPivot"
+	camera_pivot.position = Vector3(0, 1.0, 0)
+	player.add_child(camera_pivot)
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 5, 10)
-	camera.rotation_degrees = Vector3(-18, 0, 0)
+	camera.position = Vector3(0, 4.0, 9.0)
+	camera.rotation_degrees = Vector3(-16, 0, 0)
 	camera.current = true
-	player.add_child(camera)
+	camera_pivot.add_child(camera)
 
 func _ui() -> void:
 	var layer := CanvasLayer.new()
@@ -383,10 +388,10 @@ func _ui() -> void:
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message_label.add_theme_font_size_override("font_size", 22)
 	layer.add_child(message_label)
-	_add_touch_button(layer, "◀", "move_left", Vector2(24, -104), false)
-	_add_touch_button(layer, "▶", "move_right", Vector2(124, -104), false)
-	_add_touch_button(layer, "▲", "move_forward", Vector2(74, -204), false)
-	_add_touch_button(layer, "▼", "move_back", Vector2(74, -104), false)
+	var touch_controls := CanvasLayer.new()
+	touch_controls.set_script(load("res://scripts/mobile_controls.gd"))
+	touch_controls.setup(player, camera_pivot)
+	layer.add_child(touch_controls)
 	_add_touch_button(layer, "JUMP", "jump", Vector2(-220, -104), true)
 	_add_touch_button(layer, "GLIDE", "glide", Vector2(-120, -104), true)
 	_add_touch_button(layer, "DASH", "dash", Vector2(-170, -204), true)
