@@ -47,3 +47,10 @@ Open the project in Godot 4.3 and run `Main.tscn`.
 Every push to `main` triggers **Godot Android Build**. You can also start it manually from the Actions tab. When a run succeeds, download `GlidersCanopy-Android-APK` from its Artifacts section.
 
 This is an expanded playable prototype. Visual assets, animation, audio, level-specific bespoke geometry, balancing and physical-device testing remain polish tasks; the generated stages are not yet a finished commercial game.
+
+
+## Android touch controls
+- Drag the virtual stick in the lower-left area to move relative to the camera.
+- Drag in the upper/right play area to orbit the camera.
+- Jump, Glide, and Dash remain separate buttons on the right and can be pressed while moving or looking.
+- The left stick and right camera area use independent touch IDs for simultaneous multi-touch.
