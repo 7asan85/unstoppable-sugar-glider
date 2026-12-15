@@ -28,6 +28,10 @@ func _ready() -> void:
 	_player()
 	_ui()
 
+func _process(_delta: float) -> void:
+	if is_instance_valid(player) and is_instance_valid(hud):
+		hud.text = "Health: %d | %s" % [player.health, "GLIDING" if player.is_gliding else "FLIGHT READY"]
+
 func _box(pos: Vector3, size: Vector3, tint: Color) -> void:
 	var b := StaticBody3D.new()
 	b.position = pos
@@ -47,16 +51,24 @@ func _box(pos: Vector3, size: Vector3, tint: Color) -> void:
 	add_child(b)
 
 func _tree(pos: Vector3) -> void:
-	var trunk := MeshInstance3D.new()
+	var trunk := StaticBody3D.new()
+	trunk.position = pos + Vector3(0,2.5,0)
+	var trunk_mesh := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.22
 	cm.bottom_radius = 0.38
 	cm.height = 5
-	trunk.mesh = cm
-	trunk.position = pos + Vector3(0,2.5,0)
+	trunk_mesh.mesh = cm
 	var bark := StandardMaterial3D.new()
 	bark.albedo_color = Color(0.3,0.18,0.1)
-	trunk.material_override = bark
+	trunk_mesh.material_override = bark
+	trunk.add_child(trunk_mesh)
+	var trunk_collision := CollisionShape3D.new()
+	var trunk_shape := CylinderShape3D.new()
+	trunk_shape.radius = 0.32
+	trunk_shape.height = 5
+	trunk_collision.shape = trunk_shape
+	trunk.add_child(trunk_collision)
 	add_child(trunk)
 	var crown := MeshInstance3D.new()
 	var sm := SphereMesh.new()
@@ -121,10 +133,9 @@ func _hazard(pos: Vector3) -> void:
 
 func _hit(body: Node3D) -> void:
 	if body == player:
-		player.health -= 1
+		player.health = max(0, player.health - 1)
 		player.global_position = Vector3(0,2,2)
 		player.velocity = Vector3.ZERO
-		hud.text = "Health: %d | F: Glide | Space: Jump | Shift: Dash" % player.health
 
 func _player() -> void:
 	player = CharacterBody3D.new()
@@ -158,10 +169,45 @@ func _ui() -> void:
 	hud = Label.new()
 	hud.position = Vector2(24,20)
 	hud.add_theme_font_size_override("font_size",22)
-	hud.text = "Health: 3 | F: Glide | Space: Jump | Shift: Dash"
+	hud.text = "Health: 3"
 	layer.add_child(hud)
 	nectar_label = Label.new()
 	nectar_label.position = Vector2(24,54)
 	nectar_label.add_theme_font_size_override("font_size",20)
 	nectar_label.text = "Nectar / Dash charges: 0"
 	layer.add_child(nectar_label)
+	_add_touch_button(layer, "◀", "move_left", Vector2(24,-104), false)
+	_add_touch_button(layer, "▶", "move_right", Vector2(124,-104), false)
+	_add_touch_button(layer, "▲", "move_forward", Vector2(74,-204), false)
+	_add_touch_button(layer, "▼", "move_back", Vector2(74,-104), false)
+	_add_touch_button(layer, "JUMP", "jump", Vector2(-220,-104), true)
+	_add_touch_button(layer, "GLIDE", "glide", Vector2(-120,-104), true)
+	_add_touch_button(layer, "DASH", "dash", Vector2(-170,-204), true)
+
+func _add_touch_button(layer: CanvasLayer, caption: String, action: String, offset: Vector2, right_side: bool) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(88,76)
+	button.add_theme_font_size_override("font_size", 18)
+	button.modulate = Color(1,1,1,0.82)
+	if right_side:
+		button.anchor_left = 1.0
+		button.anchor_right = 1.0
+	else:
+		button.anchor_left = 0.0
+		button.anchor_right = 0.0
+	button.anchor_top = 1.0
+	button.anchor_bottom = 1.0
+	button.offset_left = offset.x
+	button.offset_top = offset.y
+	button.offset_right = offset.x + 88
+	button.offset_bottom = offset.y + 76
+	button.button_down.connect(_press_action.bind(action))
+	button.button_up.connect(_release_action.bind(action))
+	layer.add_child(button)
+
+func _press_action(action: String) -> void:
+	Input.action_press(action)
+
+func _release_action(action: String) -> void:
+	Input.action_release(action)
