@@ -1,4 +1,4 @@
-extends CanvasLayer
+extends Node
 
 var player: CharacterBody3D
 var camera_pivot: Node3D
