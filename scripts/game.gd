@@ -346,15 +346,7 @@ func _player() -> void:
 	player = CharacterBody3D.new()
 	player.set_script(PLAYER_SCRIPT)
 	player.position = Vector3(0, 2, 2)
-	var mesh_instance := MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.42
-	capsule.height = 1.1
-	mesh_instance.mesh = capsule
-	var fur := StandardMaterial3D.new()
-	fur.albedo_color = Color(0.72, 0.48, 0.28)
-	mesh_instance.material_override = fur
-	player.add_child(mesh_instance)
+	_build_glider_visual(player)
 	var collision := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.42
@@ -443,3 +435,84 @@ func _wind_label(value: float) -> String:
 	if value < 1.1:
 		return "STRONG"
 	return "GALE"
+
+
+func _build_glider_visual(target: CharacterBody3D) -> void:
+	var rig := Node3D.new()
+	rig.name = "VisualRig"
+	target.add_child(rig)
+	var fur := _material(Color(0.62, 0.38, 0.20))
+	var cream := _material(Color(0.92, 0.78, 0.57))
+	var dark := _material(Color(0.12, 0.075, 0.055))
+	var membrane := _material(Color(0.48, 0.28, 0.20))
+	var eye_mat := _material(Color(0.025, 0.018, 0.012))
+	_add_sphere(rig, "Body", Vector3(0, 0.02, 0), Vector3(0.38, 0.52, 0.31), fur)
+	_add_sphere(rig, "Chest", Vector3(0, -0.12, -0.17), Vector3(0.25, 0.34, 0.17), cream)
+	var head := Node3D.new()
+	head.name = "Head"
+	head.position = Vector3(0, 0.48, -0.13)
+	rig.add_child(head)
+	_add_sphere(head, "HeadShape", Vector3.ZERO, Vector3(0.34, 0.31, 0.30), fur)
+	_add_sphere(head, "Muzzle", Vector3(0, -0.09, -0.25), Vector3(0.16, 0.12, 0.13), cream)
+	_add_sphere(head, "Nose", Vector3(0, -0.035, -0.365), Vector3(0.055, 0.045, 0.035), dark)
+	for side in [-1.0, 1.0]:
+		_add_sphere(head, "Eye", Vector3(side * 0.19, 0.035, -0.235), Vector3(0.075, 0.09, 0.045), eye_mat)
+		_add_sphere(head, "Ear", Vector3(side * 0.25, 0.24, 0.02), Vector3(0.105, 0.17, 0.07), dark)
+		var wing := Node3D.new()
+		wing.name = "LeftWing" if side < 0 else "RightWing"
+		wing.position = Vector3(side * 0.28, 0.16, 0.02)
+		rig.add_child(wing)
+		var panel := MeshInstance3D.new()
+		var panel_mesh := BoxMesh.new()
+		panel_mesh.size = Vector3(0.82, 0.045, 0.42)
+		panel.mesh = panel_mesh
+		panel.position = Vector3(side * 0.39, 0, 0.02)
+		panel.rotation.z = side * -0.12
+		panel.material_override = membrane
+		wing.add_child(panel)
+		var arm := Node3D.new()
+		arm.name = "LeftArm" if side < 0 else "RightArm"
+		arm.position = Vector3(side * 0.27, 0.03, -0.02)
+		rig.add_child(arm)
+		_add_capsule(arm, "ArmMesh", Vector3(side * 0.13, -0.11, -0.04), Vector3(0.075, 0.23, 0.075), fur)
+		var leg := Node3D.new()
+		leg.name = "LeftLeg" if side < 0 else "RightLeg"
+		leg.position = Vector3(side * 0.18, -0.35, 0.04)
+		rig.add_child(leg)
+		_add_capsule(leg, "LegMesh", Vector3(0, -0.14, -0.015), Vector3(0.085, 0.22, 0.09), dark)
+	var tail := Node3D.new()
+	tail.name = "Tail"
+	tail.position = Vector3(0, -0.12, 0.24)
+	rig.add_child(tail)
+	_add_capsule(tail, "TailMesh", Vector3(0, -0.12, 0.32), Vector3(0.09, 0.42, 0.09), dark)
+	_add_sphere(tail, "TailTip", Vector3(0, -0.34, 0.63), Vector3(0.11, 0.12, 0.12), cream)
+
+func _material(color: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.82
+	return mat
+
+func _add_sphere(parent: Node3D, node_name: String, pos: Vector3, scale_value: Vector3, mat: Material) -> void:
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.name = node_name
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.5
+	mesh.height = 1.0
+	mesh_instance.mesh = mesh
+	mesh_instance.position = pos
+	mesh_instance.scale = scale_value * 2.0
+	mesh_instance.material_override = mat
+	parent.add_child(mesh_instance)
+
+func _add_capsule(parent: Node3D, node_name: String, pos: Vector3, size_value: Vector3, mat: Material) -> void:
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.name = node_name
+	var mesh := CapsuleMesh.new()
+	mesh.radius = 0.5
+	mesh.height = 1.0
+	mesh_instance.mesh = mesh
+	mesh_instance.position = pos
+	mesh_instance.scale = size_value
+	mesh_instance.material_override = mat
+	parent.add_child(mesh_instance)
