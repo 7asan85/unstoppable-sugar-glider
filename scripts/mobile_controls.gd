@@ -4,6 +4,7 @@ var move_vector := Vector2.ZERO
 var glide_pressed := false
 var _jump_queued := false
 var _dash_queued := false
+var _attack_queued := false
 var _touch_roles: Dictionary = {}
 var _mouse_role := ""
 
@@ -42,12 +43,15 @@ func _role_at(pos: Vector2) -> String:
 	var jump_center := Vector2(size.x - 82.0, size.y - 116.0)
 	var glide_center := Vector2(size.x - 184.0, size.y - 82.0)
 	var dash_center := Vector2(size.x - 82.0, size.y - 220.0)
+	var attack_center := Vector2(size.x - 184.0, size.y - 220.0)
 	if pos.distance_to(jump_center) <= 62.0:
 		return "jump"
 	if pos.distance_to(glide_center) <= 62.0:
 		return "glide"
 	if pos.distance_to(dash_center) <= 62.0:
 		return "dash"
+	if pos.distance_to(attack_center) <= 62.0:
+		return "attack"
 	return ""
 
 func _apply_role(index: int, pos: Vector2) -> void:
@@ -61,6 +65,8 @@ func _apply_role(index: int, pos: Vector2) -> void:
 		glide_pressed = true
 	elif role == "dash":
 		_dash_queued = true
+	elif role == "attack":
+		_attack_queued = true
 
 func _release_role(index: int) -> void:
 	var role: String = _touch_roles.get(index, "")
@@ -80,6 +86,8 @@ func _apply_mouse(pos: Vector2) -> void:
 		glide_pressed = true
 	elif _mouse_role == "dash":
 		_dash_queued = true
+	elif _mouse_role == "attack":
+		_attack_queued = true
 
 func _release_mouse() -> void:
 	if _mouse_role == "stick":
@@ -98,6 +106,11 @@ func consume_dash() -> bool:
 	_dash_queued = false
 	return result
 
+func consume_attack() -> bool:
+	var result := _attack_queued
+	_attack_queued = false
+	return result
+
 func _draw() -> void:
 	var size := get_viewport_rect().size
 	var stick := Vector2(118.0, size.y - 125.0)
@@ -107,6 +120,7 @@ func _draw() -> void:
 	_draw_button(Vector2(size.x - 82.0, size.y - 116.0), "JUMP", Color(0.25, 0.72, 0.42))
 	_draw_button(Vector2(size.x - 184.0, size.y - 82.0), "GLIDE", Color(0.24, 0.58, 0.82))
 	_draw_button(Vector2(size.x - 82.0, size.y - 220.0), "DASH", Color(0.86, 0.55, 0.20))
+	_draw_button(Vector2(size.x - 184.0, size.y - 220.0), "ATTACK", Color(0.82, 0.20, 0.18))
 
 func _draw_button(center: Vector2, label: String, tint: Color) -> void:
 	draw_circle(center, BUTTON_RADIUS, Color(tint.r, tint.g, tint.b, 0.78))
