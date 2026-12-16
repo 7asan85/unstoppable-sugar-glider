@@ -18,9 +18,21 @@ var in_thermal := false
 var glide_momentum := 0.0
 var facing := Vector3.FORWARD
 var jump_requested := false
+var jump_buffer_time := 0.0
+var coyote_time := 0.0
+var mobile_glide_held := false
 
 func request_jump() -> void:
 	jump_requested = true
+	jump_buffer_time = 0.22
+
+func set_mobile_action(action: String, pressed: bool) -> void:
+	if action == "jump" and pressed:
+		request_jump()
+	elif action == "glide":
+		mobile_glide_held = pressed
+		if pressed and is_on_floor():
+			request_jump()
 
 func _physics_process(delta: float) -> void:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -32,23 +44,44 @@ func _physics_process(delta: float) -> void:
 	direction.y = 0.0
 	direction = direction.normalized() if direction.length() > 0.05 else Vector3.ZERO
 	var grounded := is_on_floor()
-	is_gliding = not grounded and Input.is_action_pressed("glide")
+	if grounded:
+		coyote_time = 0.16
+	else:
+		coyote_time = maxf(0.0, coyote_time - delta)
 
+	if jump_requested or Input.is_action_just_pressed("jump"):
+		jump_buffer_time = 0.22
+		jump_requested = false
+	else:
+		jump_buffer_time = maxf(0.0, jump_buffer_time - delta)
+
+	# Glide can be held while running: it queues a small take-off jump,
+	# then opens the membranes as soon as the player leaves the ground.
+	var glide_held := mobile_glide_held or Input.is_action_pressed("glide")
+	if grounded and glide_held and jump_buffer_time <= 0.0:
+		jump_buffer_time = 0.12
+
+	if jump_buffer_time > 0.0 and coyote_time > 0.0:
+		velocity.y = jump_velocity
+		jump_buffer_time = 0.0
+		coyote_time = 0.0
+		grounded = false
+
+	is_gliding = not grounded and glide_held
 	if grounded:
 		glide_momentum = 0.0
-		if jump_requested or Input.is_action_just_pressed("jump"):
-			velocity.y = jump_velocity
-			jump_requested = false
 	else:
 		velocity.y -= (glide_gravity if is_gliding else gravity) * delta
 		if is_gliding:
 			velocity.y = maxf(velocity.y, -3.0)
-			if Input.is_action_pressed("move_forward"):
-				glide_momentum = minf(glide_momentum + dive_acceleration * delta, 12.0)
-				velocity += -basis.z * dive_acceleration * delta
-			if Input.is_action_pressed("move_back") and glide_momentum > 0.5:
-				velocity.y += lift_strength * delta + glide_momentum * 0.18
-				glide_momentum = maxf(0.0, glide_momentum - 5.0 * delta)
+			if Input.is_action_pressed("move_forward") or Input.is_action_pressed("move_back"):
+				var forward_input := Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
+				if forward_input > 0.1:
+					glide_momentum = minf(glide_momentum + dive_acceleration * delta, 12.0)
+					velocity += -basis.z * dive_acceleration * delta
+				elif forward_input < -0.1 and glide_momentum > 0.5:
+					velocity.y += lift_strength * delta + glide_momentum * 0.18
+					glide_momentum = maxf(0.0, glide_momentum - 5.0 * delta)
 			if in_thermal:
 				velocity.y += lift_strength * 1.6 * delta
 		else:
