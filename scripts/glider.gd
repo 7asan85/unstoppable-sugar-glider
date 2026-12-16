@@ -41,7 +41,8 @@ func _physics_process(delta: float) -> void:
 	is_gliding = not on_ground and _glide_is_held()
 
 	if move_direction.length() > 0.12 and dash_time_left <= 0.0:
-		var target_yaw := atan2(move_direction.x, -move_direction.z)
+		# The model faces local -Z, so negate X when converting movement to yaw.
+		var target_yaw := atan2(-move_direction.x, -move_direction.z)
 		rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, TURN_SPEED * delta))
 
 	if dash_time_left > 0.0:
