@@ -367,7 +367,7 @@ func _refresh_boss_weakpoints() -> void:
 
 func _update_boss(delta: float) -> void:
 	boss_attack_cooldown = maxf(0.0, boss_attack_cooldown - delta)
-	var attack_pressed := player.call("consume_attack") as bool
+	var attack_pressed: bool = player.call("consume_attack")
 	var is_dashing := float(player.get("dash_time_left")) > 0.0
 	if boss_active_index < boss_weakpoints.size() and boss_attack_cooldown <= 0.0:
 		var target := boss_weakpoints[boss_active_index]
