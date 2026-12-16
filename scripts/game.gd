@@ -12,6 +12,13 @@ var camera_pivot: Node3D
 var boss_health := 3
 var wind_phase := 0.0
 var mobile_controls: Control
+var boss_weakpoints: Array[Area3D] = []
+var boss_active_index := 0
+var boss_defeated := false
+var boss_attack_timer := 4.0
+var boss_attack_warning := false
+var boss_attack_cooldown := 0.0
+var boss_mesh: MeshInstance3D
 
 func _ready() -> void:
 	levels = CanopyLevels.all()
@@ -31,6 +38,8 @@ func _process(delta: float) -> void:
 	if player.is_gliding:
 		player.velocity.x += sin(wind_phase * 1.7) * wind_strength * delta
 	hud.text = "STAGE %02d / 10  |  %s\nHEALTH: %d   DASH: UNLIMITED   WIND: %s" % [stage_index + 1, level.name, player.health, _wind_label(wind_strength)]
+	if stage_index == 9 and not boss_defeated:
+		_update_boss(delta)
 	if player.global_position.y < -12.0:
 		player.health -= 1
 		_respawn(false)
@@ -63,6 +72,12 @@ func _load_level(index: int) -> void:
 	var length: float = data.length
 	checkpoint = Vector3(0, 2, 2)
 	boss_health = 3
+	boss_weakpoints.clear()
+	boss_active_index = 0
+	boss_defeated = false
+	boss_attack_timer = 4.0
+	boss_attack_warning = false
+	boss_attack_cooldown = 0.0
 	player.global_position = checkpoint
 	player.velocity = Vector3.ZERO
 	player.health = 3
@@ -289,25 +304,28 @@ func _create_exit(pos: Vector3) -> void:
 	level_root.add_child(area)
 
 func _create_boss(pos: Vector3) -> void:
-	var boss := MeshInstance3D.new()
+	boss_mesh = MeshInstance3D.new()
+	boss_mesh.name = "MotherTreeCore"
 	var sphere := SphereMesh.new()
 	sphere.radius = 4.0
 	sphere.height = 8.0
-	boss.mesh = sphere
-	boss.position = pos
+	boss_mesh.mesh = sphere
+	boss_mesh.position = pos
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.22, 0.08, 0.12)
 	mat.emission_enabled = true
 	mat.emission = Color(0.18, 0.025, 0.04)
-	boss.material_override = mat
-	level_root.add_child(boss)
+	boss_mesh.material_override = mat
+	level_root.add_child(boss_mesh)
 	for i in range(3):
 		var weakpoint := Area3D.new()
+		weakpoint.name = "Weakpoint_%d" % (i + 1)
 		var angle := TAU * float(i) / 3.0
 		weakpoint.position = pos + Vector3(cos(angle) * 3.2, sin(angle) * 1.8, -0.8)
 		var target_mesh := MeshInstance3D.new()
 		var target := SphereMesh.new()
-		target.radius = 0.55
+		target.radius = 0.62
+		target.height = 1.24
 		target_mesh.mesh = target
 		var glow := StandardMaterial3D.new()
 		glow.albedo_color = Color(1.0, 0.35, 0.12)
@@ -317,18 +335,86 @@ func _create_boss(pos: Vector3) -> void:
 		weakpoint.add_child(target_mesh)
 		var collision := CollisionShape3D.new()
 		var shape := SphereShape3D.new()
-		shape.radius = 1.0
+		shape.radius = 1.1
 		collision.shape = shape
 		weakpoint.add_child(collision)
-		weakpoint.body_entered.connect(_boss_hit.bind(weakpoint))
 		level_root.add_child(weakpoint)
+		boss_weakpoints.append(weakpoint)
+	_refresh_boss_weakpoints()
+	message_label.text = "MOTHER TREE: STRIKE THE GLOWING CORE!"
+	message_label.visible = true
 
-func _boss_hit(body: Node3D, target: Area3D) -> void:
-	pass
+func _refresh_boss_weakpoints() -> void:
+	for i in range(boss_weakpoints.size()):
+		var point := boss_weakpoints[i]
+		if not is_instance_valid(point):
+			continue
+		var mesh := point.get_child(0) as MeshInstance3D
+		var mat := mesh.material_override as StandardMaterial3D
+		if i < boss_active_index:
+			point.visible = false
+			point.monitoring = false
+		elif i == boss_active_index:
+			point.visible = true
+			point.monitoring = true
+			mat.albedo_color = Color(1.0, 0.35, 0.12)
+			mat.emission = Color(1.0, 0.12, 0.025)
+		else:
+			point.visible = true
+			point.monitoring = true
+			mat.albedo_color = Color(0.35, 0.22, 0.12)
+			mat.emission = Color(0.16, 0.06, 0.015)
+
+func _update_boss(delta: float) -> void:
+	boss_attack_cooldown = maxf(0.0, boss_attack_cooldown - delta)
+	var attack_pressed := player.call("consume_attack") as bool
+	var is_dashing := float(player.get("dash_time_left")) > 0.0
+	if boss_active_index < boss_weakpoints.size() and boss_attack_cooldown <= 0.0:
+		var target := boss_weakpoints[boss_active_index]
+		if is_instance_valid(target):
+			var distance := player.global_position.distance_to(target.global_position)
+			if (attack_pressed and distance <= 4.2) or (is_dashing and distance <= 2.6):
+				_boss_hit()
+				boss_attack_cooldown = 0.65
+	if boss_defeated:
+		return
+	boss_attack_timer -= delta
+	if boss_attack_timer <= 0.0:
+		if not boss_attack_warning:
+			boss_attack_warning = true
+			boss_attack_timer = 1.15
+			message_label.text = "MOTHER TREE IS CHARGING! DODGE!"
+			message_label.visible = true
+		else:
+			boss_attack_warning = false
+			boss_attack_timer = 4.5
+			if player.global_position.distance_to(boss_mesh.global_position) < 6.5:
+				player.health -= 1
+				message_label.text = "ROOT SHOCKWAVE HIT! KEEP MOVING!"
+				message_label.visible = true
+				_respawn(false)
+			else:
+				message_label.text = "YOU DODGED THE ROOT SHOCKWAVE!"
+				message_label.visible = true
+
+func _boss_hit() -> void:
+	if boss_defeated or boss_active_index >= boss_weakpoints.size():
+		return
+	boss_health -= 1
+	boss_active_index += 1
+	_refresh_boss_weakpoints()
+	if boss_health <= 0:
+		boss_defeated = true
+		if is_instance_valid(boss_mesh):
+			boss_mesh.visible = false
+		message_label.text = "MOTHER TREE DEFEATED! FLY TO THE ESCAPE RING!"
+		message_label.visible = true
+		_create_victory_exit()
+	else:
+		message_label.text = "WEAK POINT BROKEN! %d LEFT!" % boss_health
+		message_label.visible = true
 
 func _create_victory_exit() -> void:
-	message_label.text = "THE MOTHER TREE IS DEFEATED — FLY TO THE SKY!"
-	message_label.visible = true
 	_create_exit(Vector3(0, 8, -float(levels[9].length) + 1))
 
 func _player() -> void:
