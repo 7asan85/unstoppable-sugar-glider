@@ -381,38 +381,6 @@ func _ui() -> void:
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message_label.add_theme_font_size_override("font_size", 22)
 	layer.add_child(message_label)
-	var touch_controls := CanvasLayer.new()
-	touch_controls.set_script(load("res://scripts/mobile_controls.gd"))
-	touch_controls.setup(player, camera_pivot)
-	layer.add_child(touch_controls)
-
-func _add_touch_button(layer: CanvasLayer, caption: String, action: String, offset: Vector2, right_side: bool) -> void:
-	var button := Button.new()
-	button.text = caption
-	button.custom_minimum_size = Vector2(88, 76)
-	button.add_theme_font_size_override("font_size", 18)
-	button.modulate = Color(1, 1, 1, 0.82)
-	button.anchor_left = 1.0 if right_side else 0.0
-	button.anchor_right = 1.0 if right_side else 0.0
-	button.anchor_top = 1.0
-	button.anchor_bottom = 1.0
-	button.offset_left = offset.x
-	button.offset_top = offset.y
-	button.offset_right = offset.x + 88
-	button.offset_bottom = offset.y + 76
-	button.button_down.connect(_press_action.bind(action))
-	button.button_up.connect(_release_action.bind(action))
-	layer.add_child(button)
-
-func _press_action(action: String) -> void:
-	if is_instance_valid(player):
-		player.set_mobile_action(action, true)
-	Input.action_press(action)
-
-func _release_action(action: String) -> void:
-	if is_instance_valid(player):
-		player.set_mobile_action(action, false)
-	Input.action_release(action)
 
 func _respawn(from_fall: bool) -> void:
 	if from_fall and player.global_position.y > -12.0:
