@@ -21,6 +21,8 @@ var jump_requested := false
 var jump_buffer_time := 0.0
 var coyote_time := 0.0
 var mobile_glide_held := false
+var mobile_move_vector := Vector2.ZERO
+var mobile_dash_requested := false
 
 func request_jump() -> void:
 	jump_requested = true
@@ -33,9 +35,14 @@ func set_mobile_action(action: String, pressed: bool) -> void:
 		mobile_glide_held = pressed
 		if pressed and is_on_floor():
 			request_jump()
+	elif action == "dash" and pressed:
+		mobile_dash_requested = true
+
+func set_mobile_move(value: Vector2) -> void:
+	mobile_move_vector = value.limit_length(1.0)
 
 func _physics_process(delta: float) -> void:
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var input := (Input.get_vector("move_left", "move_right", "move_forward", "move_back") + mobile_move_vector).limit_length(1.0)
 	var camera_pivot := get_node_or_null("../CameraPivot") as Node3D
 	var basis := camera_pivot.global_basis if camera_pivot != null else global_basis
 	# Input.get_vector returns negative Y for forward; basis.z points backward.
@@ -94,13 +101,16 @@ func _physics_process(delta: float) -> void:
 
 	if dash_time > 0.0:
 		dash_time = maxf(0.0, dash_time - delta)
-	elif Input.is_action_just_pressed("dash") and dash_charges > 0:
+	elif (mobile_dash_requested or Input.is_action_just_pressed("dash")) and dash_charges > 0:
+		mobile_dash_requested = false
 		var dash_dir := direction
 		if dash_dir.length() < 0.1:
 			dash_dir = facing
 		velocity = dash_dir.normalized() * dash_speed + Vector3.UP * 1.2
 		dash_time = dash_duration
 		dash_charges -= 1
+	else:
+		mobile_dash_requested = false
 
 	if direction.length() > 0.1:
 		facing = direction
