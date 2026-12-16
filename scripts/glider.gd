@@ -21,6 +21,7 @@ var jump_requested := false
 var jump_buffer_time := 0.0
 var coyote_time := 0.0
 var mobile_glide_held := false
+var mobile_jump_held := false
 var mobile_move_vector := Vector2.ZERO
 var mobile_dash_requested := false
 
@@ -29,8 +30,10 @@ func request_jump() -> void:
 	jump_buffer_time = 0.22
 
 func set_mobile_action(action: String, pressed: bool) -> void:
-	if action == "jump" and pressed:
-		request_jump()
+	if action == "jump":
+		mobile_jump_held = pressed
+		if pressed:
+			request_jump()
 	elif action == "glide":
 		mobile_glide_held = pressed
 		if pressed and is_on_floor():
@@ -56,7 +59,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		coyote_time = maxf(0.0, coyote_time - delta)
 
-	if jump_requested or Input.is_action_just_pressed("jump"):
+	if jump_requested or (mobile_jump_held and grounded) or Input.is_action_just_pressed("jump"):
 		jump_buffer_time = 0.22
 		jump_requested = false
 	else:
@@ -81,8 +84,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= (glide_gravity if is_gliding else gravity) * delta
 		if is_gliding:
 			velocity.y = maxf(velocity.y, -3.0)
-			if Input.is_action_pressed("move_forward") or Input.is_action_pressed("move_back"):
-				var forward_input := Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
+			var forward_input := -input.y
+			if absf(forward_input) > 0.1:
 				if forward_input > 0.1:
 					glide_momentum = minf(glide_momentum + dive_acceleration * delta, 12.0)
 					velocity += -basis.z * dive_acceleration * delta
