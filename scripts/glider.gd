@@ -13,7 +13,6 @@ const DASH_DURATION := 0.30
 const TURN_SPEED := 10.0
 
 var health := 3
-var dash_charges := 3
 var in_thermal := false
 var is_gliding := false
 var controls: Control
@@ -68,8 +67,7 @@ func _physics_process(delta: float) -> void:
 
 	if _consume_jump() and on_ground:
 		velocity.y = JUMP_SPEED
-	if _consume_dash() and dash_charges > 0 and dash_time_left <= 0.0:
-		dash_charges -= 1
+	if _consume_dash() and dash_time_left <= 0.0:
 		dash_time_left = DASH_DURATION
 		dash_direction = move_direction.normalized() if move_direction.length() > 0.1 else Vector3(0, 0, -1)
 		velocity.y = maxf(velocity.y, 2.2)
