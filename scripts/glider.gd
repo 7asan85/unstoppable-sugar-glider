@@ -79,6 +79,11 @@ func _consume_jump() -> bool:
 		return controls.call("consume_jump")
 	return Input.is_key_pressed(KEY_SPACE)
 
+func consume_attack() -> bool:
+	if is_instance_valid(controls):
+		return controls.call("consume_attack")
+	return Input.is_key_pressed(KEY_E)
+
 func _consume_dash() -> bool:
 	if is_instance_valid(controls):
 		return controls.call("consume_dash")
