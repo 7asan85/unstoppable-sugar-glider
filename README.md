@@ -15,27 +15,16 @@ A Godot 4.3 3D aerial platform-adventure prototype for Android and desktop.
 9. **Dark Heart of the Forest** — a longer gauntlet combining the earlier challenges.
 10. **Throne of the Mother Tree** — dash through three glowing weak points, then reach the escape ring.
 
-## Controls
+## Current prototype state
 
-**Android:** on-screen directional buttons, Jump, Glide and Dash.
-
-**Keyboard:** WASD to move, Space to jump, hold F to glide, Shift to dash.
-
-- Hold **Glide** while airborne to reduce falling speed.
-- Dive with **W / forward** to build momentum.
-- Pull up with **S / back** after diving to trade momentum for lift.
-- Ride the blue thermal columns for extra upward force.
-- Collect glowing nectar to recharge air dashes.
-- Touch golden checkpoint rings to save your respawn point.
+Player movement, jump, glide and dash controls and their input mappings have been removed as requested. The character remains in the scene as a passive actor with gravity and idle animation.
 
 ## Project contents
 
 - Procedurally generated ten-stage 3D campaign and themed obstacle layouts
-- Jumping, gliding, dive momentum, pull-up lift and thermal updrafts
-- Nectar pickups and dash charges
 - Checkpoints, health and respawn feedback
-- Final Mother Tree encounter with three dash-activated weak points
-- Android touch controls and HUD
+- Final Mother Tree environment
+- HUD
 - Android export preset and GitHub Actions APK workflow
 
 ## Run locally
