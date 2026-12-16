@@ -4,9 +4,7 @@ const PLAYER_SCRIPT = preload("res://scripts/glider.gd")
 var levels: Array[Dictionary]
 var player: CharacterBody3D
 var hud: Label
-var nectar_label: Label
 var message_label: Label
-var nectar := 0
 var stage_index := 0
 var checkpoint := Vector3(0, 2, 2)
 var level_root: Node3D
@@ -32,7 +30,6 @@ func _process(delta: float) -> void:
 	if player.is_gliding:
 		player.velocity.x += sin(wind_phase * 1.7) * wind_strength * delta
 	hud.text = "STAGE %02d / 10  |  %s\nHEALTH: %d   WIND: %s" % [stage_index + 1, level.name, player.health, _wind_label(wind_strength)]
-	nectar_label.text = "✦ Nectar / Dash: %d" % [player.dash_charges]
 	if player.global_position.y < -12.0:
 		player.health -= 1
 		_respawn(false)
@@ -171,8 +168,6 @@ func _pickup(parent: Node3D, pos: Vector3) -> void:
 
 func _collect(body: Node3D, item: Area3D) -> void:
 	if body == player:
-		player.dash_charges += 1
-		nectar += 1
 		item.queue_free()
 
 func _hazard(parent: Node3D, pos: Vector3, kind: String) -> void:
@@ -329,13 +324,7 @@ func _create_boss(pos: Vector3) -> void:
 		level_root.add_child(weakpoint)
 
 func _boss_hit(body: Node3D, target: Area3D) -> void:
-	if body == player and player.dash_time > 0.0:
-		boss_health -= 1
-		target.queue_free()
-		message_label.text = "MOTHER TREE CORE HIT! %d LEFT" % boss_health
-		message_label.visible = true
-		if boss_health <= 0:
-			_create_victory_exit()
+	pass
 
 func _create_victory_exit() -> void:
 	message_label.text = "THE MOTHER TREE IS DEFEATED — FLY TO THE SKY!"
@@ -370,10 +359,6 @@ func _ui() -> void:
 	hud.position = Vector2(24, 18)
 	hud.add_theme_font_size_override("font_size", 20)
 	layer.add_child(hud)
-	nectar_label = Label.new()
-	nectar_label.position = Vector2(24, 72)
-	nectar_label.add_theme_font_size_override("font_size", 19)
-	layer.add_child(nectar_label)
 	message_label = Label.new()
 	message_label.position = Vector2(0, 120)
 	message_label.anchor_left = 0.2
