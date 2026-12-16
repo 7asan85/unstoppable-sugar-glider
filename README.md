@@ -13,17 +13,17 @@ A Godot 4.3 3D aerial platform-adventure prototype for Android and desktop.
 7. **Rising Roots Peak** — climb a higher, denser platform route.
 8. **Toxic Bloom Greenhouse** — denser hazards demand careful dash-charge use.
 9. **Dark Heart of the Forest** — a longer gauntlet combining the earlier challenges.
-10. **Throne of the Mother Tree** — dash through three glowing weak points, then reach the escape ring.
+10. **Throne of the Mother Tree** — break three glowing weak points with close-range attacks or offensive dashes, dodge root shockwaves, then reach the escape ring.
 
 ## Current prototype state
 
-A new multi-touch mobile control system is active: the left virtual joystick moves the glider, while separate Jump, Glide and Dash buttons remain independently tracked. You can hold the joystick to run and press Jump at the same time; each finger is tracked separately so simultaneous actions do not cancel movement. Desktop keyboard fallback: WASD/arrows to move, Space to jump, F to glide and Shift to dash.
+A new multi-touch mobile control system is active: the left virtual joystick moves the glider, while separate Jump, Glide, Dash and Attack buttons remain independently tracked. You can hold the joystick to run and press Jump at the same time; each finger is tracked separately so simultaneous actions do not cancel movement. Desktop keyboard fallback: WASD/arrows to move, Space to jump, F to glide and Shift to dash and E to attack.
 
 ## Project contents
 
 - Procedurally generated ten-stage 3D campaign and themed obstacle layouts
 - Checkpoints, health and respawn feedback
-- Final Mother Tree environment
+- Mother Tree boss encounter with three sequential weak points, melee attacks, offensive dash hits and timed root shockwaves
 - HUD
 - Android export preset and GitHub Actions APK workflow
 
@@ -42,5 +42,6 @@ This is an expanded playable prototype. Visual assets, animation, audio, level-s
 - **Left virtual joystick:** run in any direction.
 - **Jump:** tap while holding the joystick to jump without interrupting running input.
 - **Glide:** hold while airborne to slow the fall; thermal columns add lift.
-- **Dash:** tap to burst in the current movement direction (three charges per stage).
+- **Dash:** tap to burst in the current movement direction (unlimited use; brief dash duration). 
+- **Attack:** tap near the Mother Tree's active glowing weak point to strike; dash into it to deal damage as well.
 - Each touch has its own finger ID, so joystick movement and action buttons can be used together.
