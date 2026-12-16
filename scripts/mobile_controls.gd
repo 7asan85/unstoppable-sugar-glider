@@ -14,6 +14,7 @@ var joystick_knob: ColorRect
 func setup(target: CharacterBody3D, pivot: Node3D) -> void:
 	player = target
 	camera_pivot = pivot
+	set_process_input(true)
 	_build_joystick()
 	_build_action_visuals()
 
