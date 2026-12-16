@@ -74,3 +74,43 @@ func _physics_process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 8.0 * delta)
 
 	move_and_slide()
+
+
+func _process(delta: float) -> void:
+	var rig := get_node_or_null("VisualRig") as Node3D
+	if rig == null:
+		return
+	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
+	var moving := horizontal_speed > 0.7
+	var airborne := not is_on_floor()
+	var gliding := airborne and is_gliding
+	var t := float(Time.get_ticks_msec()) / 1000.0
+	var left_wing := rig.get_node_or_null("LeftWing") as Node3D
+	var right_wing := rig.get_node_or_null("RightWing") as Node3D
+	var left_arm := rig.get_node_or_null("LeftArm") as Node3D
+	var right_arm := rig.get_node_or_null("RightArm") as Node3D
+	var left_leg := rig.get_node_or_null("LeftLeg") as Node3D
+	var right_leg := rig.get_node_or_null("RightLeg") as Node3D
+	var tail := rig.get_node_or_null("Tail") as Node3D
+	var head := rig.get_node_or_null("Head") as Node3D
+	var wing_spread := 1.05 if gliding else (0.48 if airborne else 0.12)
+	var flap := sin(t * (10.0 if airborne else 5.0)) * (0.32 if airborne and not gliding else 0.07)
+	if left_wing:
+		left_wing.rotation.z = lerp_angle(left_wing.rotation.z, wing_spread + flap, delta * 9.0)
+	if right_wing:
+		right_wing.rotation.z = lerp_angle(right_wing.rotation.z, -wing_spread - flap, delta * 9.0)
+	if left_arm:
+		left_arm.rotation.x = lerp_angle(left_arm.rotation.x, (-0.55 if gliding else (sin(t * 10.0) * 0.55 if moving and not airborne else 0.0)), delta * 10.0)
+	if right_arm:
+		right_arm.rotation.x = lerp_angle(right_arm.rotation.x, (-0.55 if gliding else (-sin(t * 10.0) * 0.55 if moving and not airborne else 0.0)), delta * 10.0)
+	if left_leg:
+		left_leg.rotation.x = lerp_angle(left_leg.rotation.x, (sin(t * 10.0) * 0.65 if moving and not airborne else (-0.35 if airborne else 0.0)), delta * 12.0)
+	if right_leg:
+		right_leg.rotation.x = lerp_angle(right_leg.rotation.x, (-sin(t * 10.0) * 0.65 if moving and not airborne else (-0.35 if airborne else 0.0)), delta * 12.0)
+	if tail:
+		tail.rotation.z = sin(t * 2.4) * 0.18
+		tail.rotation.x = 0.15 + sin(t * 1.7) * 0.08
+	if head:
+		head.rotation.x = -0.08 if gliding else sin(t * 1.8) * 0.025
+	rig.position.y = 0.04 + (sin(t * 12.0) * 0.035 if moving and not airborne else sin(t * 2.0) * 0.025)
+	rig.rotation.z = lerp(rig.rotation.z, clampf(-velocity.x * 0.025, -0.18, 0.18), delta * 7.0)
