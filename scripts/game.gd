@@ -11,6 +11,7 @@ var level_root: Node3D
 var camera_pivot: Node3D
 var boss_health := 3
 var wind_phase := 0.0
+var mobile_controls: Control
 
 func _ready() -> void:
 	levels = CanopyLevels.all()
@@ -29,7 +30,7 @@ func _process(delta: float) -> void:
 	var wind_strength: float = float(level.wind)
 	if player.is_gliding:
 		player.velocity.x += sin(wind_phase * 1.7) * wind_strength * delta
-	hud.text = "STAGE %02d / 10  |  %s\nHEALTH: %d   WIND: %s" % [stage_index + 1, level.name, player.health, _wind_label(wind_strength)]
+	hud.text = "STAGE %02d / 10  |  %s\nHEALTH: %d   DASH: %d   WIND: %s" % [stage_index + 1, level.name, player.health, player.dash_charges, _wind_label(wind_strength)]
 	if player.global_position.y < -12.0:
 		player.health -= 1
 		_respawn(false)
@@ -65,7 +66,7 @@ func _load_level(index: int) -> void:
 	player.global_position = checkpoint
 	player.velocity = Vector3.ZERO
 	player.health = 3
-	player.dash_charges = 0
+	player.dash_charges = 3
 	_box(level_root, Vector3(0, -0.8, 2), Vector3(18, 1.2, 14), tint.darkened(0.25))
 	for i in range(count):
 		var progress := float(i) / maxf(1.0, float(count - 1))
@@ -355,8 +356,13 @@ func _player() -> void:
 func _ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	mobile_controls = Control.new()
+	mobile_controls.set_script(preload("res://scripts/mobile_controls.gd"))
+	layer.add_child(mobile_controls)
+	player.controls = mobile_controls
 	hud = Label.new()
 	hud.position = Vector2(24, 18)
+	hud.add_theme_color_override("font_color", Color(1, 1, 1))
 	hud.add_theme_font_size_override("font_size", 20)
 	layer.add_child(hud)
 	message_label = Label.new()
