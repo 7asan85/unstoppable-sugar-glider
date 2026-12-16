@@ -408,11 +408,13 @@ func _add_touch_button(layer: CanvasLayer, caption: String, action: String, offs
 	layer.add_child(button)
 
 func _press_action(action: String) -> void:
-	if action == "jump" and is_instance_valid(player):
-		player.request_jump()
+	if is_instance_valid(player):
+		player.set_mobile_action(action, true)
 	Input.action_press(action)
 
 func _release_action(action: String) -> void:
+	if is_instance_valid(player):
+		player.set_mobile_action(action, false)
 	Input.action_release(action)
 
 func _respawn(from_fall: bool) -> void:
