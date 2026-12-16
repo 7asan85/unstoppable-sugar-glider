@@ -385,9 +385,6 @@ func _ui() -> void:
 	touch_controls.set_script(load("res://scripts/mobile_controls.gd"))
 	touch_controls.setup(player, camera_pivot)
 	layer.add_child(touch_controls)
-	_add_touch_button(layer, "JUMP", "jump", Vector2(-220, -104), true)
-	_add_touch_button(layer, "GLIDE", "glide", Vector2(-120, -104), true)
-	_add_touch_button(layer, "DASH", "dash", Vector2(-170, -204), true)
 
 func _add_touch_button(layer: CanvasLayer, caption: String, action: String, offset: Vector2, right_side: bool) -> void:
 	var button := Button.new()
