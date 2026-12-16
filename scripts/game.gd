@@ -441,51 +441,76 @@ func _build_glider_visual(target: CharacterBody3D) -> void:
 	var rig := Node3D.new()
 	rig.name = "VisualRig"
 	target.add_child(rig)
-	var fur := _material(Color(0.62, 0.38, 0.20))
-	var cream := _material(Color(0.92, 0.78, 0.57))
-	var dark := _material(Color(0.12, 0.075, 0.055))
-	var membrane := _material(Color(0.48, 0.28, 0.20))
-	var eye_mat := _material(Color(0.025, 0.018, 0.012))
-	_add_sphere(rig, "Body", Vector3(0, 0.02, 0), Vector3(0.38, 0.52, 0.31), fur)
-	_add_sphere(rig, "Chest", Vector3(0, -0.12, -0.17), Vector3(0.25, 0.34, 0.17), cream)
+	var fur := _material(Color(0.43, 0.34, 0.27))
+	var warm_fur := _material(Color(0.58, 0.43, 0.31))
+	var cream := _material(Color(0.91, 0.82, 0.68))
+	var dark := _material(Color(0.16, 0.105, 0.075))
+	var stripe := _material(Color(0.20, 0.15, 0.12))
+	var membrane := _material(Color(0.53, 0.34, 0.27))
+	var pink := _material(Color(0.82, 0.48, 0.46))
+	var eye_mat := _material(Color(0.008, 0.012, 0.018))
+	eye_mat.roughness = 0.08
+	var shine := _material(Color(1.0, 0.97, 0.88))
+	# Compact, softly rounded body with pale underside.
+	_add_sphere(rig, "Body", Vector3(0, 0.02, 0.02), Vector3(0.34, 0.43, 0.52), fur)
+	_add_sphere(rig, "CreamBelly", Vector3(0, -0.13, -0.20), Vector3(0.265, 0.31, 0.34), cream)
+	_add_sphere(rig, "BackStripe", Vector3(0, 0.31, 0.06), Vector3(0.075, 0.11, 0.43), stripe)
+	# Head, mask markings, ears and characteristic oversized eyes.
 	var head := Node3D.new()
 	head.name = "Head"
-	head.position = Vector3(0, 0.48, -0.13)
+	head.position = Vector3(0, 0.43, -0.34)
 	rig.add_child(head)
-	_add_sphere(head, "HeadShape", Vector3.ZERO, Vector3(0.34, 0.31, 0.30), fur)
-	_add_sphere(head, "Muzzle", Vector3(0, -0.09, -0.25), Vector3(0.16, 0.12, 0.13), cream)
-	_add_sphere(head, "Nose", Vector3(0, -0.035, -0.365), Vector3(0.055, 0.045, 0.035), dark)
+	_add_sphere(head, "HeadShape", Vector3(0, 0.015, 0), Vector3(0.36, 0.32, 0.32), warm_fur)
+	_add_sphere(head, "ForeheadStripe", Vector3(0, 0.20, -0.12), Vector3(0.055, 0.16, 0.17), stripe)
+	_add_sphere(head, "Muzzle", Vector3(0, -0.105, -0.245), Vector3(0.17, 0.12, 0.15), cream)
+	_add_sphere(head, "Nose", Vector3(0, -0.065, -0.382), Vector3(0.055, 0.045, 0.045), pink)
 	for side in [-1.0, 1.0]:
-		_add_sphere(head, "Eye", Vector3(side * 0.19, 0.035, -0.235), Vector3(0.075, 0.09, 0.045), eye_mat)
-		_add_sphere(head, "Ear", Vector3(side * 0.25, 0.24, 0.02), Vector3(0.105, 0.17, 0.07), dark)
+		_add_sphere(head, "EyeMask", Vector3(side * 0.205, 0.035, -0.205), Vector3(0.125, 0.15, 0.075), stripe)
+		_add_sphere(head, "Eye", Vector3(side * 0.205, 0.045, -0.263), Vector3(0.091, 0.108, 0.065), eye_mat)
+		_add_sphere(head, "EyeGlint", Vector3(side * 0.225 - 0.025, 0.085, -0.319), Vector3(0.027, 0.032, 0.018), shine)
+		var ear := Node3D.new()
+		ear.name = "EarLeft" if side < 0 else "EarRight"
+		ear.position = Vector3(side * 0.285, 0.235, 0.015)
+		ear.rotation.z = -side * 0.20
+		head.add_child(ear)
+		_add_sphere(ear, "EarOuter", Vector3.ZERO, Vector3(0.105, 0.16, 0.075), dark)
+		_add_sphere(ear, "EarInner", Vector3(0, 0.005, -0.045), Vector3(0.066, 0.112, 0.027), pink)
+		# Gliding membrane runs from wrist to ankle; thin panels remain visible in flight.
 		var wing := Node3D.new()
 		wing.name = "LeftWing" if side < 0 else "RightWing"
-		wing.position = Vector3(side * 0.28, 0.16, 0.02)
+		wing.position = Vector3(side * 0.27, 0.10, -0.015)
 		rig.add_child(wing)
 		var panel := MeshInstance3D.new()
 		var panel_mesh := BoxMesh.new()
-		panel_mesh.size = Vector3(0.82, 0.045, 0.42)
+		panel_mesh.size = Vector3(0.78, 0.025, 0.46)
 		panel.mesh = panel_mesh
-		panel.position = Vector3(side * 0.39, 0, 0.02)
-		panel.rotation.z = side * -0.12
+		panel.position = Vector3(side * 0.38, -0.015, 0.10)
+		panel.rotation.z = side * -0.10
 		panel.material_override = membrane
 		wing.add_child(panel)
 		var arm := Node3D.new()
 		arm.name = "LeftArm" if side < 0 else "RightArm"
-		arm.position = Vector3(side * 0.27, 0.03, -0.02)
+		arm.position = Vector3(side * 0.27, 0.05, -0.12)
 		rig.add_child(arm)
-		_add_capsule(arm, "ArmMesh", Vector3(side * 0.13, -0.11, -0.04), Vector3(0.075, 0.23, 0.075), fur)
+		_add_capsule(arm, "ArmMesh", Vector3(side * 0.12, -0.12, -0.015), Vector3(0.07, 0.22, 0.075), warm_fur)
+		_add_sphere(arm, "Hand", Vector3(side * 0.17, -0.22, -0.08), Vector3(0.09, 0.055, 0.09), pink)
 		var leg := Node3D.new()
 		leg.name = "LeftLeg" if side < 0 else "RightLeg"
-		leg.position = Vector3(side * 0.18, -0.35, 0.04)
+		leg.position = Vector3(side * 0.19, -0.30, 0.16)
 		rig.add_child(leg)
-		_add_capsule(leg, "LegMesh", Vector3(0, -0.14, -0.015), Vector3(0.085, 0.22, 0.09), dark)
+		_add_capsule(leg, "LegMesh", Vector3(0, -0.105, 0), Vector3(0.085, 0.20, 0.09), warm_fur)
+		_add_sphere(leg, "Foot", Vector3(0, -0.21, -0.055), Vector3(0.105, 0.055, 0.13), pink)
+		for toe in range(3):
+			_add_sphere(leg, "Toe%d" % toe, Vector3((float(toe) - 1.0) * 0.052, -0.225, -0.15), Vector3(0.025, 0.025, 0.075), pink)
+	# Long plush tail with a darker middle and pale tip.
 	var tail := Node3D.new()
 	tail.name = "Tail"
-	tail.position = Vector3(0, -0.12, 0.24)
+	tail.position = Vector3(0, -0.04, 0.42)
 	rig.add_child(tail)
-	_add_capsule(tail, "TailMesh", Vector3(0, -0.12, 0.32), Vector3(0.09, 0.42, 0.09), dark)
-	_add_sphere(tail, "TailTip", Vector3(0, -0.34, 0.63), Vector3(0.11, 0.12, 0.12), cream)
+	_add_sphere(tail, "TailBase", Vector3(0, -0.04, 0.12), Vector3(0.13, 0.13, 0.20), warm_fur)
+	_add_sphere(tail, "TailPlume", Vector3(0, -0.10, 0.40), Vector3(0.18, 0.17, 0.38), fur)
+	_add_sphere(tail, "TailDarkBand", Vector3(0, -0.12, 0.66), Vector3(0.15, 0.14, 0.19), dark)
+	_add_sphere(tail, "TailTip", Vector3(0, -0.14, 0.82), Vector3(0.16, 0.13, 0.18), cream)
 
 func _material(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
