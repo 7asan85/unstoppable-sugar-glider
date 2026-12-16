@@ -1,19 +1,83 @@
 extends CharacterBody3D
 
-# Passive prototype actor: all player locomotion and action controls removed.
-# Gravity and collision remain so the character is still part of the 3D scene.
+const RUN_SPEED := 6.5
+const GROUND_ACCEL := 30.0
+const AIR_ACCEL := 12.0
+const JUMP_SPEED := 8.5
+const GRAVITY := 22.0
+const GLIDE_GRAVITY := 4.2
+const DASH_SPEED := 13.0
+const DASH_DURATION := 0.18
+
 var health := 3
+var dash_charges := 3
+var in_thermal := false
+var is_gliding := false
+var controls: Control
+var dash_time_left := 0.0
+var dash_direction := Vector3.FORWARD
 
 func _physics_process(delta: float) -> void:
-	if not is_on_floor():
-		velocity.y -= 22.0 * delta
+	var move_input := Vector2.ZERO
+	if is_instance_valid(controls):
+		move_input = controls.get("move_vector")
+	# Keyboard fallback for desktop testing.
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		move_input.x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		move_input.x += 1.0
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		move_input.y += 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		move_input.y -= 1.0
+	move_input = move_input.limit_length(1.0)
+
+	var move_direction := Vector3(move_input.x, 0.0, -move_input.y)
+	var on_ground := is_on_floor()
+	is_gliding = not on_ground and _glide_is_held()
+	if dash_time_left > 0.0:
+		dash_time_left = maxf(0.0, dash_time_left - delta)
+		velocity.x = dash_direction.x * DASH_SPEED
+		velocity.z = dash_direction.z * DASH_SPEED
 	else:
-		velocity.y = 0.0
-	velocity.x = 0.0
-	velocity.z = 0.0
+		var acceleration := GROUND_ACCEL if on_ground else AIR_ACCEL
+		velocity.x = move_toward(velocity.x, move_direction.x * RUN_SPEED, acceleration * delta)
+		velocity.z = move_toward(velocity.z, move_direction.z * RUN_SPEED, acceleration * delta)
+
+	if on_ground:
+		if velocity.y < 0.0:
+			velocity.y = 0.0
+	else:
+		velocity.y -= (GLIDE_GRAVITY if is_gliding else GRAVITY) * delta
+		if is_gliding and in_thermal:
+			velocity.y += 8.0 * delta
+
+	if _consume_jump() and on_ground:
+		velocity.y = JUMP_SPEED
+	if _consume_dash() and dash_charges > 0 and dash_time_left <= 0.0:
+		dash_charges -= 1
+		dash_time_left = DASH_DURATION
+		dash_direction = move_direction.normalized() if move_direction.length() > 0.1 else Vector3(0, 0, -1)
+		velocity.y = maxf(velocity.y, 1.5)
+
 	move_and_slide()
 
-func _process(delta: float) -> void:
+func _consume_jump() -> bool:
+	if is_instance_valid(controls):
+		return controls.call("consume_jump")
+	return Input.is_key_pressed(KEY_SPACE)
+
+func _consume_dash() -> bool:
+	if is_instance_valid(controls):
+		return controls.call("consume_dash")
+	return Input.is_key_pressed(KEY_SHIFT)
+
+func _glide_is_held() -> bool:
+	if is_instance_valid(controls):
+		return bool(controls.get("glide_pressed"))
+	return Input.is_key_pressed(KEY_F)
+
+func _process(_delta: float) -> void:
 	var rig := get_node_or_null("VisualRig") as Node3D
 	if rig == null:
 		return
