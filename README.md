@@ -17,7 +17,7 @@ A Godot 4.3 3D aerial platform-adventure prototype for Android and desktop.
 
 ## Current prototype state
 
-Player movement, jump, glide and dash controls and their input mappings have been removed as requested. The character remains in the scene as a passive actor with gravity and idle animation.
+A new multi-touch mobile control system is active: the left virtual joystick moves the glider, while separate Jump, Glide and Dash buttons remain independently tracked. You can hold the joystick to run and press Jump at the same time; each finger is tracked separately so simultaneous actions do not cancel movement. Desktop keyboard fallback: WASD/arrows to move, Space to jump, F to glide and Shift to dash.
 
 ## Project contents
 
@@ -38,8 +38,9 @@ Every push to `main` triggers **Godot Android Build**. You can also start it man
 This is an expanded playable prototype. Visual assets, animation, audio, level-specific bespoke geometry, balancing and physical-device testing remain polish tasks; the generated stages are not yet a finished commercial game.
 
 
-## Android touch controls
-- Drag the virtual stick in the lower-left area to move relative to the camera.
-- Drag in the upper/right play area to orbit the camera.
-- Jump, Glide, and Dash remain separate buttons on the right and can be pressed while moving or looking.
-- The left stick and right camera area use independent touch IDs for simultaneous multi-touch.
+## Mobile controls
+- **Left virtual joystick:** run in any direction.
+- **Jump:** tap while holding the joystick to jump without interrupting running input.
+- **Glide:** hold while airborne to slow the fall; thermal columns add lift.
+- **Dash:** tap to burst in the current movement direction (three charges per stage).
+- Each touch has its own finger ID, so joystick movement and action buttons can be used together.
